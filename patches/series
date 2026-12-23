@@ -14,10 +14,7 @@
 0014-auth-cephx-track-pending-key-use-per-accepted-sessio.patch
 0015-auth-cephx-allow-manual-pending-key-promotion-for-cl.patch
 0016-mon-record-which-key-authenticated-a-session.patch
-0017-bluefs-truncate-unused-allocation-on-close.patch
-0018-bluefs-fix-use_direct_io-override.patch
-0019-bluefs-acquire-file-lock-in-truncate.patch
-0020-debian-do-not-restart-ceph-mgr-from-manager-module-p.patch
-0021-debian-let-the-ceph-meta-package-depend-on-the-stand.patch
-0022-osd-ECTransaction-truncate-padded-shards-of-legacy-E.patch
-0023-common-crc32c-use-the-generic-code-on-x86-CPUs-witho.patch
+0017-debian-do-not-restart-ceph-mgr-from-manager-module-p.patch
+0018-debian-let-the-ceph-meta-package-depend-on-the-stand.patch
+0019-osd-ECTransaction-truncate-padded-shards-of-legacy-E.patch
+0020-common-crc32c-use-the-generic-code-on-x86-CPUs-witho.patch

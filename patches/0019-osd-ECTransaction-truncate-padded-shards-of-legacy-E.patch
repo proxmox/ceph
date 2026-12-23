@@ -33,7 +33,7 @@ Signed-off-by: Kefu Chai <k.chai@proxmox.com>
 diff --git a/src/osd/ECTransaction.cc b/src/osd/ECTransaction.cc
 --- a/src/osd/ECTransaction.cc
 +++ b/src/osd/ECTransaction.cc
-@@ -968,6 +968,19 @@ void ECTransaction::Generate::truncate() {
+@@ -971,6 +971,19 @@ void ECTransaction::Generate::truncate() {
            start_align_next);
        }
      }
