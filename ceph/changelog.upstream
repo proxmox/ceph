@@ -1,8 +1,14 @@
-ceph (21.2.0-1trixie) trixie; urgency=medium
+ceph (21.2.1-1trixie) trixie; urgency=medium
 
   * new version
 
- -- root <contact@ceph.com>  Mon, 26 Oct 2026 19:43:59 +0000
+ -- root <contact@ceph.com>  Mon, 14 Dec 2026 19:59:09 +0000
+
+ceph (21.2.1-1) stable; urgency=medium
+
+  * New upstream release
+
+ -- Ceph Release Team <ceph-maintainers@ceph.io>  Mon, 14 Dec 2026 18:42:43 +0000
 
 ceph (21.2.0-1) stable; urgency=medium
 

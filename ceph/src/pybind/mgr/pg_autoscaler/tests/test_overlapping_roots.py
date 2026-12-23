@@ -3,7 +3,9 @@ import unittest
 from tests import mock
 import pytest
 import json
+from collections import defaultdict
 from pg_autoscaler import module
+from pg_autoscaler.module import CrushRootResourceStatus
 
 
 class OSDMAP:
@@ -45,17 +47,16 @@ class TestPgAutoscaler(object):
     def setup_method(self):
         # a bunch of attributes for testing.
         self.autoscaler = module.PgAutoscaler('module_name', 0, 0)
+        self.autoscaler.mon_target_pg_per_osd = 100
 
-    def helper_test(self, osd_dic, rules, pools, expected_overlapped_roots):
-        result = {}
-        roots = []
-        overlapped_roots = set()
+    def helper_test(self, osd_dic, rules, pools, expected_result):
         osdmap = OSDMAP(pools)
         crush = CRUSH(rules, osd_dic)
-        roots, overlapped_roots = self.autoscaler.identify_subtrees_and_overlaps(
-            osdmap, pools, crush, result, overlapped_roots, roots
+        result = self.autoscaler.get_subtree_resource_status(
+            osdmap, pools, crush
         )
-        assert overlapped_roots == expected_overlapped_roots
+        for root_id in result:
+            assert result[root_id].pg_target == expected_result[root_id].pg_target
 
     def test_subtrees_and_overlaps(self):
         osd_dic = {
@@ -282,8 +283,13 @@ class TestPgAutoscaler(object):
                 "expected_final_pg_target": 128,
             },
         }
-        expected_overlapped_roots = {-40, -1, -5}
-        self.helper_test(osd_dic, rules, pools, expected_overlapped_roots)
+        expected_result = defaultdict(CrushRootResourceStatus)
+        for root in osd_dic:
+            expected_result[root] = CrushRootResourceStatus()
+        expected_result[-1].pg_target = 550
+        expected_result[-40].pg_target = 250
+        expected_result[-5].pg_target = 800
+        self.helper_test(osd_dic, rules, pools, expected_result)
 
     def test_no_overlaps(self):
         osd_dic = {
@@ -510,5 +516,70 @@ class TestPgAutoscaler(object):
                 "expected_final_pg_target": 128,
             },
         }
-        expected_overlapped_roots = set()
-        self.helper_test(osd_dic, rules, pools, expected_overlapped_roots)
+        expected_result = defaultdict(CrushRootResourceStatus)
+        for root in osd_dic:
+            expected_result[root] = CrushRootResourceStatus()
+        expected_result[-1].pg_target = 1100
+        expected_result[-40].pg_target = 500
+        expected_result[-5].pg_target = 300
+        self.helper_test(osd_dic, rules, pools, expected_result)
+
+    def test_zero_pg_target_due_to_integer_division(self):
+        """
+        When mon_target_pg_per_osd < len(root_ids) for every OSD, integer
+        floor division produces 0 for each OSD's contribution and pg_target
+        stays at 0 for all roots.  get_subtree_resource_status must return
+        those roots with pg_target == 0 so that callers can skip them safely.
+        """
+        # Each OSD appears in both roots, so len(root_ids) == 2.
+        # With mon_target_pg_per_osd == 1:  1 // 2 == 0 for every OSD.
+        self.autoscaler.mon_target_pg_per_osd = 1
+        osd_dic = {
+            -1: [0, 1],
+            -2: [0, 1],
+        }
+        rules = [
+            {
+                "rule_id": 0,
+                "rule_name": "replicated_rule",
+                "ruleset": 0,
+                "type": 1,
+                "min_size": 1,
+                "max_size": 10,
+                "root_id": -1,
+            },
+            {
+                "rule_id": 1,
+                "rule_name": "ssd_rule",
+                "ruleset": 1,
+                "type": 1,
+                "min_size": 1,
+                "max_size": 10,
+                "root_id": -2,
+            },
+        ]
+        pools = {
+            "pool_a": {
+                "pool": 0,
+                "pool_name": "pool_a",
+                "pg_num_target": 32,
+                "size": 1,
+                "crush_rule": 0,
+                "options": {},
+            },
+            "pool_b": {
+                "pool": 1,
+                "pool_name": "pool_b",
+                "pg_num_target": 32,
+                "size": 1,
+                "crush_rule": 1,
+                "options": {},
+            },
+        }
+
+        expected_result = defaultdict(CrushRootResourceStatus)
+        for root in osd_dic:
+            expected_result[root] = CrushRootResourceStatus()
+        expected_result[-1].pg_target = 0
+        expected_result[-2].pg_target = 0
+        self.helper_test(osd_dic, rules, pools, expected_result)

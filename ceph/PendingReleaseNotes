@@ -67,6 +67,12 @@
   index, so only objects written or restored after this upgrade will populate
   the field. Existing objects are unaffected.
 * RGW: New S3 Control APIs to apply PublicAccessBlock configuration to User Accounts.
+* RGW: PutBucketEncryption and GetBucketEncryption now support the
+  ``BlockedEncryptionTypes`` element. Blocking ``SSE-C`` on a bucket rejects new
+  SSE-C uploads with ``403 AccessDenied`` while leaving existing SSE-C objects
+  readable. Newly created buckets are unchanged by default. Enable the new
+  ``rgw_s3_block_sse_c_by_default`` option to block SSE-C on them instead,
+  matching the AWS behavior for new buckets.
 * ceph-volume: Raw BlueStore OSD preparation now pre-formats NVMe devices and
   skips the slower BlueStore discard phase,reducing mkfs time on
   very large namespaces.
@@ -99,6 +105,10 @@
   both --marker and --object-version options together (e.g., ``--marker=obj1 --object-version=abc123``).
   This enables proper pagination through versioned bucket listings without duplicates or
   infinite loops. For non-versioned buckets, use only --marker as before (backward compatible).
+* RGW: ``radosgw-admin bucket suspend`` and ``bucket unsuspend`` can suspend an
+  individual bucket without suspending its owner. S3 requests against a suspended
+  bucket fail with ``403 BucketSuspended``. The ``suspended`` field is now included
+  in ``radosgw-admin bucket stats`` output.
 * RGW: OpenSSL engine support is deprecated in favor of provider support.
   - Removed the `openssl_engine_opts` configuration option. OpenSSL engine configuration in string format is no longer supported.
   - Added the `openssl_conf` configuration option for loading specified providers as default providers.
@@ -116,6 +126,9 @@
   Sigv4 requests with `host` and `x-amz-` headers not included in the
   signed subset. Unfortunately, the REST client used in multisite was
   generating such improperly signed requests.
+* RGW: New CephX profile ``profile rgw`` grants a Ceph Object Gateway the
+  permissions it needs. Create keys with
+  ``mon 'profile rgw' osd 'profile rgw'``.
 
   If you are running multisite, you must set the
   ``rgw_sigv4_insecure`` option to true before you begin to
@@ -203,6 +216,26 @@
   This restriction does not apply to operator-initiated scrubs, nor to repair scrubs.
   It can be disabled by setting ``osd_scrub_queued_snaptrims_limit`` to 0.
 * RGW: Add SSE-KMS secrets cache
+
+>=21.2.1
+
+* RGW: S3 Select is deprecated. The default value of ``rgw_disable_s3select``
+  changed from ``false`` to ``true``.
+* NFS: When an export is created or updated with ``ceph nfs export apply``
+  using a JSON specification that omits the top-level ``access_type``, the
+  export-level access type now defaults to ``none`` instead of ``RO``.
+  Previously, such exports were readable by any client with network access,
+  in addition to the clients listed in the ``clients`` section (e.g. exports
+  created by the OpenStack Manila CephFS NFS driver). Only explicitly listed
+  clients are now granted access. Users relying on the implicit ``RO``
+  default must set ``access_type`` explicitly. Existing exports are not
+  modified on upgrade and keep their stored top-level ``access_type`` of
+  ``RO``. To fix such an export, dump it with ``ceph nfs export info``,
+  remove the top-level ``access_type`` (or set it to ``none``) from the
+  JSON, and re-apply it with ``ceph nfs export apply``. Re-applying the
+  dumped JSON unchanged keeps the export readable by all clients. For
+  OpenStack Manila shares, any access rule change made after the upgrade
+  re-applies the export without ``access_type`` and fixes it.
 
 >=21.0.0
 

@@ -1062,8 +1062,27 @@ void DaemonServer::_check_offlines_pgs(
   *report = offline_pg_report();
   report->osds = osds;
 
+  // whether one of the OSDs being checked is `osd`
+  auto in_set = [&osds](int osd) -> bool {
+    return std::visit([osd](auto& container) -> bool {
+      using T = std::decay_t<decltype(container)>;
+      if constexpr (std::is_same_v<T, std::set<int>>) {
+        return container.count(osd) > 0;
+      } else if constexpr (std::is_same_v<T, std::vector<int>>) {
+        return std::find(container.begin(), container.end(), osd) !=
+               container.end();
+      } else {
+        return false;
+      }
+    }, osds);
+  };
+
   for (const auto& q : pgmap.pg_stat) {
     std::set<int32_t> pg_acting;  // net acting sets (with no missing if degraded)
+    // true once ANY member of the acting set is one of the OSDs being
+    // checked: it must stick for the rest of the loop, not reflect the
+    // last member only, or a PG whose last acting OSD is not in the set
+    // would be skipped altogether.
     bool found = false;
     if (q.second.state == 0) {
       report->unknown.insert(q.first);
@@ -1071,16 +1090,8 @@ void DaemonServer::_check_offlines_pgs(
     }
     if (q.second.state & PG_STATE_DEGRADED) {
       for (auto& anm : q.second.avail_no_missing) {
-        std::visit([anm, &found](auto& container) {
-          using T = std::decay_t<decltype(container)>;
-          if constexpr (std::is_same_v<T, std::set<int>>) {
-            found = container.count(anm.osd);
-          } else if constexpr (std::is_same_v<T, std::vector<int>>) {
-            auto it = std::find(container.begin(), container.end(), anm.osd);
-            found = (it != container.end());
-          }
-        }, osds);
-        if (found) {
+        if (in_set(anm.osd)) {
+          found = true;
           continue;
         }
 	if (anm.osd != CRUSH_ITEM_NONE) {
@@ -1089,16 +1100,8 @@ void DaemonServer::_check_offlines_pgs(
       }
     } else {
       for (auto& a : q.second.acting) {
-        std::visit([a, &found](auto& container) {
-          using T = std::decay_t<decltype(container)>;
-          if constexpr (std::is_same_v<T, std::set<int>>) {
-            found = container.count(a);
-          } else if constexpr (std::is_same_v<T, std::vector<int>>) {
-            auto it = std::find(container.begin(), container.end(), a);
-            found = (it != container.end());
-          }
-        }, osds);
-        if (found) {
+        if (in_set(a)) {
+          found = true;
           continue;
         }
 	if (a != CRUSH_ITEM_NONE) {
@@ -2645,6 +2648,18 @@ bool DaemonServer::_handle_command(
 	auto q = defaults.find(name);
 	if (q != defaults.end()) {
 	  cmdctx->odata.append(q->second + "\n");
+	} else if (key.type == "mgr") {
+	  // check mgr module options (key format: "mgr/<module>/<option>")
+	  // name may already carry the "mgr/" prefix (e.g. "mgr/telemetry/contact")
+	  // or may omit it (e.g. "telemetry/contact"); normalise to the stored form.
+	  std::string lookup_key =
+	    name.starts_with("mgr/") ? name : ("mgr/" + name);
+	  std::string value;
+	  if (py_modules.get_module_option(lookup_key, &value)) {
+	    cmdctx->odata.append(value + "\n");
+	  } else {
+	    r = -ENOENT;
+	  }
 	} else {
 	  r = -ENOENT;
 	}
@@ -2714,6 +2729,22 @@ bool DaemonServer::_handle_command(
 	    tbl << TextTable::endrow;
 	  }
 	}
+	// also show mgr module options that were explicitly set
+	if (key.type == "mgr") {
+	  for (auto& [k, v] : py_modules.get_module_config_snapshot()) {
+	    // keys are "mgr/<module>/<option>"; strip the leading "mgr/"
+	    std::string_view opt = std::string_view(k).substr(4);
+	    if (f) {
+	      f->open_object_section("value");
+	      f->dump_string("name", opt);
+	      f->dump_string("value", v);
+	      f->dump_string("source", "mgr_module");
+	      f->close_section();
+	    } else {
+	      tbl << opt << v << "mgr_module" << "" << "" << TextTable::endrow;
+	    }
+	  }
+	}
       } else {
 	// show-with-defaults
 	auto& defaults = daemon->_get_config_defaults();
@@ -2781,6 +2812,40 @@ bool DaemonServer::_handle_command(
 	      tbl << "";
 	      tbl << "";
 	      tbl << TextTable::endrow;
+	    }
+	  }
+	}
+	// also show mgr module options (set values and defaults) for mgr daemons
+	if (key.type == "mgr") {
+	  auto mod_config_snapshot = py_modules.get_module_config_snapshot();
+	  for (auto& module : py_modules.get_modules()) {
+	    if (!module->is_enabled()) {
+	      continue;
+	    }
+	    const std::string& mod_name = module->get_name();
+	    for (auto& [opt_name, opt] : module->get_options()) {
+	      std::string display_name = mod_name + "/" + opt_name;
+	      std::string config_key = "mgr/" + display_name;
+	      std::string value;
+	      std::string source;
+	      auto it = mod_config_snapshot.find(config_key);
+	      if (it != mod_config_snapshot.end()) {
+		value = it->second;
+		source = "mgr_module";
+	      } else {
+		value = opt.default_value;
+		source = "default";
+	      }
+	      if (f) {
+		f->open_object_section("value");
+		f->dump_string("name", display_name);
+		f->dump_string("value", value);
+		f->dump_string("source", source);
+		f->close_section();
+	      } else {
+		tbl << display_name << value << source << "" << ""
+		    << TextTable::endrow;
+	      }
 	    }
 	  }
 	}

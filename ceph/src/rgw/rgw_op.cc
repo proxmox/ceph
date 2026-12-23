@@ -435,10 +435,10 @@ static int read_bucket_policy(const DoutPrefixProvider *dpp,
                               rgw_bucket& bucket,
 			      optional_yield y)
 {
-  if (!s->auth.identity->is_admin() && bucket_info.flags & BUCKET_SUSPENDED) {
+  if (!s->auth.identity->is_admin() && bucket_info.bucket_suspended()) {
     ldpp_dout(dpp, 0) << "NOTICE: bucket " << bucket_info.bucket.name
         << " is suspended" << dendl;
-    return -ERR_USER_SUSPENDED;
+    return -ERR_BUCKET_SUSPENDED;
   }
 
   if (bucket.name.empty()) {
@@ -472,10 +472,10 @@ static int read_obj_policy(const DoutPrefixProvider *dpp,
   std::unique_ptr<rgw::sal::Object> mpobj;
   rgw_obj obj;
 
-  if (!s->auth.identity->is_admin() && bucket_info.flags & BUCKET_SUSPENDED) {
+  if (!s->auth.identity->is_admin() && bucket_info.bucket_suspended()) {
     ldpp_dout(dpp, 0) << "NOTICE: bucket " << bucket_info.bucket.name
         << " is suspended" << dendl;
-    return -ERR_USER_SUSPENDED;
+    return -ERR_BUCKET_SUSPENDED;
   }
 
   // when getting policy info for copy-source obj, upload_id makes no sense.
@@ -624,6 +624,11 @@ int rgw_build_bucket_policies(const DoutPrefixProvider *dpp, rgw::sal::Driver* d
     ret = read_bucket_policy(dpp, driver, s, s->bucket->get_info(),
 			     s->bucket->get_attrs(),
 			     s->bucket_acl, s->bucket->get_key(), y);
+    if (ret < 0) {
+      ldpp_dout(dpp, 0) << "failed to read bucket policy, err: "
+          << cpp_strerror(ret) << dendl;
+      return ret;
+    }
 
     s->bucket_owner = s->bucket_acl.get_owner();
     acct_acl_user = &s->bucket_owner;
@@ -4062,6 +4067,16 @@ int put_swift_bucket_metadata(const DoutPrefixProvider* dpp,
       y);
 }
 
+static void set_default_bucket_encryption(
+    CephContext* cct, rgw::sal::Attrs& attrs)
+{
+  if (cct->_conf->rgw_s3_block_sse_c_by_default) {
+    RGWBucketEncryptionConfig config(
+        std::vector<std::string>{"SSE-C"});
+    config.encode(attrs[RGW_ATTR_BUCKET_ENCRYPTION_POLICY]);
+  }
+}
+
 void RGWCreateBucket::execute(optional_yield y)
 {
   op_ret = get_params(y);
@@ -4259,6 +4274,8 @@ void RGWCreateBucket::execute(optional_yield y)
     filter_out_website(createparams.attrs, rmattr_names, info.website_conf);
     info.has_website = !info.website_conf.is_empty();
   }
+
+  set_default_bucket_encryption(s->cct, createparams.attrs);
 
   if (!driver->is_meta_master()) {
     // apply bucket creation on the master zone first
@@ -5348,9 +5365,12 @@ void RGWPostObj::execute(optional_yield y)
     }
 
     std::unique_ptr<rgw::sal::Writer> processor;
+    // every file needs a tail tag of its own, not the req_id shared by the whole post
+    std::string tag;
+    append_rand_alpha(s->cct, s->req_id, tag, 32);
     processor = driver->get_atomic_writer(this, s->yield, obj.get(),
 					 s->owner,
-					 &s->dest_placement, 0, s->req_id);
+					 &s->dest_placement, 0, tag);
     op_ret = processor->prepare(s->yield);
     if (op_ret < 0) {
       return;
@@ -8229,7 +8249,7 @@ void RGWDeleteMultiObj::handle_individual_object(const RGWMultiDelObject& object
       if (ret == -ENOENT) {
         // object maybe delete_marker, skip check_obj_lock
         check_obj_lock = false;
-      } else {
+      } else if (check_obj_lock) {
         // Something went wrong.
         send_partial_response(o, false, "", ret);
         return;
@@ -8320,6 +8340,9 @@ void RGWDeleteMultiObj::handle_objects(const std::vector<RGWMultiDelObject>& obj
                         bool skip_update_olh,
                         boost::asio::yield_context y) {
         handle_individual_object(objects[item.index], y, skip_update_olh);
+      },
+      [this] (const rgw_obj_key& key, boost::asio::yield_context y) {
+        bucket->get_object(key)->update_olh(this, y, rgw::sal::FLAG_LOG_OP);
       },
       [this] {
         rgw_flush_formatter(s, s->formatter);
@@ -8739,6 +8762,8 @@ int RGWBulkUploadOp::handle_dir(const std::string_view path, optional_yield y)
     createparams.attrs[RGW_ATTR_ACL] = std::move(aclbl);
   }
 
+  set_default_bucket_encryption(s->cct, createparams.attrs);
+
   if (!driver->is_meta_master()) {
     // apply bucket creation on the master zone first
     bufferlist in_data;
@@ -8839,8 +8864,11 @@ int RGWBulkUploadOp::handle_file(const std::string_view path,
   dest_placement.inherit_from(bucket->get_placement_rule());
 
   std::unique_ptr<rgw::sal::Writer> processor;
+  // every file needs a tail tag of its own, not the req_id shared by the whole upload
+  std::string tag;
+  append_rand_alpha(s->cct, s->req_id, tag, 32);
   processor = driver->get_atomic_writer(this, s->yield, obj.get(), bowner,
-				       &s->dest_placement, 0, s->req_id);
+				       &s->dest_placement, 0, tag);
   op_ret = processor->prepare(s->yield);
   if (op_ret < 0) {
     ldpp_dout(this, 20) << "cannot prepare processor due to ret=" << op_ret << dendl;

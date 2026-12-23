@@ -55,7 +55,7 @@ options:
   type: bool
   level: advanced
   desc: disable the s3select operation; RGW will report an error and will return ERR_INVALID_REQUEST.
-  default: false
+  default: true
   services:
   - rgw
   with_legacy: true
@@ -3114,6 +3114,17 @@ options:
   level: advanced
   desc: Requests including encryption key headers must be sent over ssl
   default: true
+  services:
+  - rgw
+  with_legacy: true
+- name: rgw_s3_block_sse_c_by_default
+  type: bool
+  level: advanced
+  desc: Block SSE-C uploads on newly created buckets
+  long_desc: When enabled, RGW configures all newly created buckets to block
+    SSE-C uploads. Existing buckets are not affected. Use PutBucketEncryption
+    to change this setting on a bucket.
+  default: false
   services:
   - rgw
   with_legacy: true

@@ -1658,7 +1658,9 @@ public:
         ldpp_dout(oc.dpp, 0) << "ERROR: failed to transition obj " 
 			     << oc.bucket << ":" << o.key 
 			     << " -> " << transition.storage_class 
-			     << " " << cpp_strerror(r) << dendl;
+			     << " " << cpp_strerror(r)
+			     << (r == -ECANCELED ? " (object changed concurrently)" : "")
+			     << dendl;
         return r;
       }
     }
@@ -1835,8 +1837,9 @@ int LCOpRule::execute(LCOpAction& action,
 
   int r = action.process(ctx, y);
   if (r < 0) {
-    ldpp_dout(dpp, 0) << "ERROR: remove_expired_obj "
+    ldpp_dout(dpp, 0) << "ERROR: lifecycle action failed on "
 		      << env.bucket << ":" << o.key
+		      << " rule_id=" << env.op.id
 		      << " " << cpp_strerror(r) << dendl;
     return r;
   }
@@ -2188,6 +2191,11 @@ int RGWLC::bucket_lc_process(string& shard_id, LCWorker* worker,
                     group[r.ei].rules[r.ri].execute(
                         *r.a, group[r.ei].obj, dpp,
                         &batch_counters, tags[r.ei].ptr, skip_olh, y);
+                  },
+                  [&](const rgw_obj_key& key, boost::asio::yield_context y) {
+                    uint32_t flags = zonegroup_lc_check(dpp, dpp->driver->get_zone())
+                                     ? 0 : rgw::sal::FLAG_LOG_OP;
+                    bucket->get_object(key)->update_olh(dpp, y, flags);
                   });
 
               for (size_t i = 0; i < group.size(); ++i)
