@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Thu, 24 Dec 2026 07:48:25 +0100
+Subject: [PATCH] d/rules: disable UADK
+
+On arm64, Ceph enables UADK by default and clones its source from
+GitHub during the build, as the release tarball does not include it.
+Package builds have no network access, so they fail there.
+
+UADK provides access to the compression accelerators of HiSilicon
+Kunpeng CPUs. Ceph only uses it for zlib compression, and only if the
+uadk_compressor_enabled option is set, which is off by default. So
+disable UADK instead of vendoring its source.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/rules | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/debian/rules b/debian/rules
+index 092b18b8c1b..e6bec45c2f3 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -20,6 +20,7 @@ ifneq ($(filter pkg.ceph.crimson,$(DEB_BUILD_PROFILES)),)
+ endif
+ 
+ extraopts += -DWITH_JAEGER=OFF
++extraopts += -DWITH_UADK=OFF
+ extraopts += -DWITH_SYSTEM_JERASURE=ON
+ extraopts += -DWITH_SYSTEM_UTF8PROC=ON
+ extraopts += -DWITH_OCF=ON -DWITH_LTTNG=ON
