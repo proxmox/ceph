@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:03:32 +0100
+Subject: [PATCH 24/28] debian: add the missing shared library dependencies
+
+ceph-exporter and libcephfs-daemon do not use the shared library
+dependencies that dh_shlibdeps generates for them. And the exclusion of
+the erasure code plugins also matches ceph-erasure-code-tool, the only
+binary in ceph-osd. So these packages do not even depend on libc and
+rely on other packages to pull in their libraries.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/control | 3 +++
+ debian/rules   | 2 +-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/debian/control b/debian/control
+index 178dd0499b1..f8d3cf1463b 100644
+--- a/debian/control
++++ b/debian/control
+@@ -725,6 +725,8 @@ Description: debugging symbols for ceph-mgr
+ Package: ceph-exporter
+ Architecture: linux-any
+ Depends: ceph-base (= ${binary:Version}),
++         ${misc:Depends},
++         ${shlibs:Depends},
+ Description: metrics exporter for the ceph distributed storage system
+  Ceph is a massively scalable, open-source, distributed
+  storage system that runs on commodity hardware and delivers object,
+@@ -1415,6 +1417,7 @@ Package: libcephfs-daemon
+ Architecture: linux-any
+ Depends: libcephfs2 (= ${binary:Version}),
+          ${misc:Depends},
++         ${shlibs:Depends},
+ Description: Libcephfs proxy daemon
+  Ceph is a massively scalable, open-source, distributed
+  storage system that runs on commodity hardware and delivers object,
+diff --git a/debian/rules b/debian/rules
+index ed673a2393f..48e3b281942 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -123,7 +123,7 @@ override_dh_strip:
+ 	dh_strip --no-automatic-dbgsym
+ 
+ override_dh_shlibdeps:
+-	dh_shlibdeps -a --exclude=erasure-code --exclude=rados-classes --exclude=compressor --exclude=ceph_crypto
++	dh_shlibdeps -a --exclude=/erasure-code/ --exclude=rados-classes --exclude=compressor --exclude=ceph_crypto
+ 
+ override_dh_python3:
+ 	@for binding in $(py3_bindings); do \

@@ -21,3 +21,4 @@
 0021-d-rules-disable-UADK.patch
 0022-d-rules-do-not-build-debug-packages.patch
 0023-debian-install-the-mount-helpers-and-the-rbd-udev-ru.patch
+0024-debian-add-the-missing-shared-library-dependencies.patch
