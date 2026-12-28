@@ -19,3 +19,4 @@
 0019-osd-ECTransaction-truncate-padded-shards-of-legacy-E.patch
 0020-common-crc32c-use-the-generic-code-on-x86-CPUs-witho.patch
 0021-d-rules-disable-UADK.patch
+0022-d-rules-do-not-build-debug-packages.patch
