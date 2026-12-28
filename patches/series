@@ -24,3 +24,4 @@
 0024-debian-add-the-missing-shared-library-dependencies.patch
 0025-d-control-fix-the-descriptions-of-cephadm-and-the-Ce.patch
 0026-debian-ship-the-Apache-Arrow-license-and-NOTICE-file.patch
+0027-java-do-not-link-the-JNI-library-against-the-JVM.patch
