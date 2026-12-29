@@ -1,3 +1,14 @@
+ceph (19.2.9-pve1) trixie; urgency=medium
+
+  * update Ceph to Squid 19.2.9 stable release.
+
+  * mon: link the Proxmox VE cephx migration guide in the
+    AUTH_INSECURE_KEYS_ALLOWED health check summary, so administrators
+    checking cluster health from the CLI are pointed to the PVE-specific key
+    rotation procedure.
+
+ -- Proxmox Support Team <support@proxmox.com>  Tue, 29 Dec 2026 15:30:57 +0100
+
 ceph (19.2.7-pve1) trixie; urgency=medium
 
   * update Ceph to Squid 19.2.7 stable release.
