@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:22:36 +0100
+Subject: [PATCH] java: do not link the JNI library against the JVM
+
+The library uses no symbols of libjvm or libjawt, so the linker drops
+them as not needed. But CMake still adds their JDK directories to the
+RUNPATH, so the dynamic loader searches them for the libraries the JNI
+library depends on, like libstdc++, before the system paths.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ src/java/native/CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/java/native/CMakeLists.txt b/src/java/native/CMakeLists.txt
+index 2c6067b..af31d89 100644
+--- a/src/java/native/CMakeLists.txt
++++ b/src/java/native/CMakeLists.txt
+@@ -9,6 +9,6 @@ set_target_properties(cephfs_jni PROPERTIES
+ add_dependencies(cephfs_jni jni-header)
+ include_directories(${JNI_INCLUDE_DIRS} ${CMAKE_CURRENT_BINARY_DIR})
+ target_link_libraries(cephfs_jni PRIVATE cephfs ceph-common
+-  ${EXTRALIBS} ${JNI_LIBRARIES})
++  ${EXTRALIBS})
+ install(TARGETS cephfs_jni
+   DESTINATION ${CMAKE_INSTALL_LIBDIR})
