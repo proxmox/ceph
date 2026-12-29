@@ -14,7 +14,7 @@ Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
  1 file changed, 6 insertions(+), 1 deletion(-)
 
 diff --git a/src/pybind/mgr/cephadm/module.py b/src/pybind/mgr/cephadm/module.py
-index a8b71a1081e..c8319da8cd0 100644
+index 9701b3bf8c1c..c64bfa5b0c47 100644
 --- a/src/pybind/mgr/cephadm/module.py
 +++ b/src/pybind/mgr/cephadm/module.py
 @@ -35,7 +35,8 @@ from ceph.deployment.service_spec import \
@@ -27,7 +27,7 @@ index a8b71a1081e..c8319da8cd0 100644
  from cephadm.services.cephadmservice import CephadmDaemonDeploySpec
  from cephadm.http_server import CephadmHttpServer
  from cephadm.agent import CephadmAgentHelpers
-@@ -545,6 +546,10 @@ class CephadmOrchestrator(orchestrator.Orchestrator, MgrModule,
+@@ -554,6 +555,10 @@ class CephadmOrchestrator(orchestrator.Orchestrator, MgrModule,
          super(CephadmOrchestrator, self).__init__(*args, **kwargs)
          self._cluster_fsid: str = self.get('mon_map')['fsid']
          self.last_monmap: Optional[datetime.datetime] = None

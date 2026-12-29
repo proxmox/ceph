@@ -20,10 +20,10 @@ Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
  create mode 100644 src/python-common/ceph/pybind/mgr/cryptotools.py
 
 diff --git a/src/pybind/mgr/cephadm/tests/test_cephadm.py b/src/pybind/mgr/cephadm/tests/test_cephadm.py
-index e38d8f9c10b..22e2936200c 100644
+index d74f66207853..525712367cc4 100644
 --- a/src/pybind/mgr/cephadm/tests/test_cephadm.py
 +++ b/src/pybind/mgr/cephadm/tests/test_cephadm.py
-@@ -2099,12 +2099,10 @@ class TestCephadm(object):
+@@ -2200,12 +2200,10 @@ class TestCephadm(object):
              ), CephadmOrchestrator.apply_container),
          ]
      )
@@ -37,9 +37,10 @@ index e38d8f9c10b..22e2936200c 100644
          with with_host(cephadm_module, 'test'):
              with with_service(cephadm_module, spec, meth, 'test'):
 diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
+index 39471f9709f6..94c52e1a399d 100644
 --- a/src/pybind/mgr/mgr_util.py
 +++ b/src/pybind/mgr/mgr_util.py
-@@ -3,7 +3,6 @@
+@@ -3,7 +3,6 @@ import os
  if 'UNITTEST' in os.environ:
      import tests
  
@@ -47,7 +48,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
  import cephfs
  import contextlib
  import datetime
-@@ -531,21 +530,9 @@
+@@ -531,21 +530,9 @@ def create_self_signed_cert(organisation: str = 'Ceph',
  
      """
  
@@ -69,21 +70,13 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
      if dname:
          # dname received, so check it contains valid RDNs
          if not all(field in valid_RDN_list for field in dname):
-@@ -553,42 +540,49 @@
+@@ -553,42 +540,49 @@ def create_self_signed_cert(organisation: str = 'Ceph',
      else:
          dname = {"O": organisation, "CN": common_name}
  
 -    # populate the subject with the dname settings
 -    for k, v in dname.items():
 -        setattr(subj, k, v)
--
--    cert.set_subject(subj)
--    cert.set_serial_number(int(uuid4()))
--    cert.gmtime_adj_notBefore(0)
--    cert.gmtime_adj_notAfter(10 * 365 * 24 * 60 * 60)  # 10 years
--    cert.set_issuer(cert.get_subject())
--    cert.set_pubkey(pkey)
--    cert.sign(pkey, 'sha512')
 +    import json
 +    import subprocess
 +
@@ -92,15 +85,22 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
 +
 +    pkey = private_key.stdout.strip().decode('utf-8')
  
--    cert = crypto.dump_certificate(crypto.FILETYPE_PEM, cert)
--    pkey = crypto.dump_privatekey(crypto.FILETYPE_PEM, pkey)
+-    cert.set_subject(subj)
+-    cert.set_serial_number(int(uuid4()))
+-    cert.gmtime_adj_notBefore(0)
+-    cert.gmtime_adj_notAfter(10 * 365 * 24 * 60 * 60)  # 10 years
+-    cert.set_issuer(cert.get_subject())
+-    cert.set_pubkey(pkey)
+-    cert.sign(pkey, 'sha512')
 +    data = {"dname": dname, "private_key": pkey}
  
--    return cert.decode('utf-8'), pkey.decode('utf-8')
+-    cert = crypto.dump_certificate(crypto.FILETYPE_PEM, cert)
+-    pkey = crypto.dump_privatekey(crypto.FILETYPE_PEM, pkey)
 +    result = subprocess.run(["python3", "-m", "ceph.pybind.mgr.cryptotools", "create_self_signed_cert", "--certificate"],
 +                            input=json.dumps(data).encode("utf-8"),
 +                            capture_output=True)
-+
+ 
+-    return cert.decode('utf-8'), pkey.decode('utf-8')
 +    # Check result with a CompletedProcess
 +    if result.returncode != 0 or result.stderr != b'':
 +        raise ValueError(result.stderr)
@@ -147,7 +147,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
  
  def verify_cacrt(cert_fname):
      # type: (str) -> None
-@@ -609,49 +603,52 @@
+@@ -609,49 +603,52 @@ def verify_cacrt(cert_fname):
  def get_cert_issuer_info(crt: str) -> Tuple[Optional[str],Optional[str]]:
      """Basic validation of a ca cert"""
  
@@ -205,9 +205,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
 -        raise ServerConfigException(
 -            'Invalid certificate key: {}'.format(str(e))
 -        )
-+        import subprocess
-+        import json
- 
+-
 -    try:
 -        context = SSL.Context(SSL.TLSv1_METHOD)
 -        context.use_certificate(_crt)
@@ -217,6 +215,9 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
 -        logger.warning('Private key and certificate do not match up: {}'.format(str(e)))
 -    except SSL.Error as e:
 -        raise ServerConfigException(f'Invalid cert/key pair: {e}')
++        import subprocess
++        import json
++
 +        data = {
 +            "crt": crt.decode("utf-8") if isinstance(crt, bytes) else crt,  # type: ignore[attr-defined]
 +            "key": key.decode("utf-8") if isinstance(key, bytes) else key   # type: ignore[attr-defined]
@@ -234,7 +235,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
  
  
  
-@@ -680,24 +677,14 @@
+@@ -680,24 +677,14 @@ def verify_tls_files(cert_fname, pkey_fname):
      if not os.path.isfile(pkey_fname):
          raise ServerConfigException('private key %s does not exist' % pkey_fname)
  
@@ -265,7 +266,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
  
  
  def get_most_recent_rate(rates: Optional[List[Tuple[float, float]]]) -> float:
-@@ -875,11 +862,42 @@
+@@ -875,11 +862,42 @@ def profile_method(skip_attribute: bool = False) -> Callable[[Callable[..., T]],
      return outer
  
  
@@ -313,7 +314,7 @@ diff --git a/src/pybind/mgr/mgr_util.py b/src/pybind/mgr/mgr_util.py
 +
 +    return result.stdout.strip().decode('utf-8')
 diff --git a/src/pybind/mgr/tests/test_tls.py b/src/pybind/mgr/tests/test_tls.py
-index 19ce46a93fd..39ba5ae0a03 100644
+index 19ce46a93fdd..39ba5ae0a033 100644
 --- a/src/pybind/mgr/tests/test_tls.py
 +++ b/src/pybind/mgr/tests/test_tls.py
 @@ -1,4 +1,4 @@
@@ -343,13 +344,13 @@ index 19ce46a93fd..39ba5ae0a03 100644
 +                               verify_cacrt_content, expired_cert)
 diff --git a/src/python-common/ceph/pybind/__init__.py b/src/python-common/ceph/pybind/__init__.py
 new file mode 100644
-index 00000000000..e69de29bb2d
+index 000000000000..e69de29bb2d1
 diff --git a/src/python-common/ceph/pybind/mgr/__init__.py b/src/python-common/ceph/pybind/mgr/__init__.py
 new file mode 100644
-index 00000000000..e69de29bb2d
+index 000000000000..e69de29bb2d1
 diff --git a/src/python-common/ceph/pybind/mgr/cryptotools.py b/src/python-common/ceph/pybind/mgr/cryptotools.py
 new file mode 100644
-index 00000000000..c14f9b2a453
+index 000000000000..c14f9b2a4531
 --- /dev/null
 +++ b/src/python-common/ceph/pybind/mgr/cryptotools.py
 @@ -0,0 +1,197 @@
