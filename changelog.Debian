@@ -7,7 +7,7 @@ ceph (19.2.9-pve1) trixie; urgency=medium
     checking cluster health from the CLI are pointed to the PVE-specific key
     rotation procedure.
 
- -- Proxmox Support Team <support@proxmox.com>  Tue, 29 Dec 2026 15:30:57 +0100
+ -- Proxmox Support Team <support@proxmox.com>  Tue, 29 Dec 2026 22:50:56 +0100
 
 ceph (19.2.7-pve1) trixie; urgency=medium
 
