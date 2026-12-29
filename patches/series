@@ -63,3 +63,4 @@
 0063-java-do-not-link-the-JNI-library-against-the-JVM.patch
 0064-debian-replace-the-stale-lintian-override-and-overri.patch
 0065-cephadm-bundle-dependencies-from-Debian-packages.patch
+0066-arrow-use-system-libxsimd-dev-for-offline-builds.patch

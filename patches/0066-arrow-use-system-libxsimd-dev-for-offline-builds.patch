@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Tue, 29 Dec 2026 23:19:48 +0100
+Subject: [PATCH] arrow: use system libxsimd-dev for offline builds
+
+Passing -Dxsimd_SOURCE=BUNDLED to Apache Arrow 15 makes Arrow's
+ThirdpartyToolchain.cmake download xsimd from GitHub during the build,
+which fails in network-isolated package builds.
+
+Switch to -Dxsimd_SOURCE=SYSTEM and add libxsimd-dev <!pkg.ceph.arrow>
+to Build-Depends, matching Ceph Tentacle (Debian Trixie ships
+libxsimd-dev 13.2.0, satisfying Arrow 15's >= 8.1.0 requirement).
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ cmake/modules/BuildArrow.cmake | 6 +++---
+ debian/control                 | 1 +
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/cmake/modules/BuildArrow.cmake b/cmake/modules/BuildArrow.cmake
+index 0ee1d85..7e53248 100644
+--- a/cmake/modules/BuildArrow.cmake
++++ b/cmake/modules/BuildArrow.cmake
+@@ -69,9 +69,9 @@ function(build_arrow)
+     list(APPEND arrow_DEPENDS Boost)
+   endif()
+ 
+-  # since Arrow 15.0.0 needs xsimd>=8.1.0 and since Ubuntu Jammy
+-  # Jellyfish only provides 7.6.0, we'll have arrow build it as source
+-  list(APPEND arrow_CMAKE_ARGS -Dxsimd_SOURCE=BUNDLED)
++  # Debian Trixie provides libxsimd-dev >= 8.1.0; use the system package
++  # so offline package builds do not try to download xsimd from GitHub
++  list(APPEND arrow_CMAKE_ARGS -Dxsimd_SOURCE=SYSTEM)
+ 
+   # cmake doesn't properly handle arguments containing ";", such as
+   # CMAKE_PREFIX_PATH, for which reason we'll have to use some other separator.
+diff --git a/debian/control b/debian/control
+index 595023c..0f6b1d6 100644
+--- a/debian/control
++++ b/debian/control
+@@ -86,6 +86,7 @@ Build-Depends: automake,
+                libpmem-dev <pkg.ceph.pmdk>,
+                libpmemobj-dev (>= 1.8) <pkg.ceph.pmdk>,
+ 	       libprotobuf-dev <pkg.ceph.crimson>,
++               libxsimd-dev <!pkg.ceph.arrow>,
+                ninja-build,
+                nlohmann-json3-dev,
+                patch,
