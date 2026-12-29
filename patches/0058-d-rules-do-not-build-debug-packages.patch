@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Thu, 24 Dec 2026 09:00:00 +0100
+Subject: [PATCH] d/rules: do not build debug packages
+
+The -dbg packages are huge and we do not want to ship them. The upload
+target leaves them out, but a managed build imports everything it
+produces. So do not build them at all, which also saves packing and
+transferring them.
+
+Exclude them from all debhelper commands and strip the binaries without
+keeping their debug symbols. This also strips the packages that the
+previous list of dh_strip calls did not name.
+
+Disable dh_dwz too, as it moves debug information shared between the
+binaries of a package to usr/lib/debug/.dwz, which only gets removed
+from the regular package if there is a debug package to move it to.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/rules | 35 +++++++++--------------------------
+ 1 file changed, 9 insertions(+), 26 deletions(-)
+
+diff --git a/debian/rules b/debian/rules
+index cc2fa08..066fd5c 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -57,8 +57,11 @@ py3_overrides_packages := $(basename $(notdir $(wildcard debian/*.requires)))
+ # for python3 applications, the package name is used as it is
+ py3_packages := cephfs-shell cephfs-top cephadm
+ 
++# The detached debug symbols are huge and not shipped, so do not build their packages.
++DBG_PACKAGES := $(shell sed -n 's/^Package: \(.*-dbg\)$$/\1/p' debian/control)
++
+ %:
+-	dh $@ --buildsystem=cmake --with javahelper,python3 --parallel
++	dh $@ --buildsystem=cmake --with javahelper,python3 --parallel $(addprefix -N,$(DBG_PACKAGES))
+ 
+ override_dh_auto_configure:
+ 	env | sort
+@@ -100,32 +103,12 @@ override_dh_installsystemd:
+ 	# Only enable and start systemd targets
+ 	dh_installsystemd --no-stop-on-upgrade --no-restart-after-upgrade -Xceph-mon.service -Xceph-osd.service -X ceph-mds.service
+ 
++# The debug packages are not built, see above. dh_dwz would leave what it shares between binaries in
++# usr/lib/debug of the regular packages then.
++override_dh_dwz:
++
+ override_dh_strip:
+-	dh_strip -pceph-mds --dbg-package=ceph-mds-dbg
+-	dh_strip -pceph-fuse --dbg-package=ceph-fuse-dbg
+-	dh_strip -pceph-mgr --dbg-package=ceph-mgr-dbg
+-	dh_strip -pceph-exporter --dbg-package=ceph-exporter-dbg
+-	dh_strip -pceph-mon --dbg-package=ceph-mon-dbg
+-	dh_strip -pceph-osd --dbg-package=ceph-osd-dbg
+-	dh_strip -pceph-base --dbg-package=ceph-base-dbg
+-	dh_strip -pcephfs-mirror --dbg-package=cephfs-mirror-dbg
+-	dh_strip -prbd-fuse --dbg-package=rbd-fuse-dbg
+-	dh_strip -prbd-mirror --dbg-package=rbd-mirror-dbg
+-	dh_strip -pceph-immutable-object-cache --dbg-package=ceph-immutable-object-cache-dbg
+-	dh_strip -prbd-nbd --dbg-package=rbd-nbd-dbg
+-	dh_strip -pceph-common --dbg-package=ceph-common-dbg
+-	dh_strip -plibrados2 --dbg-package=librados2-dbg
+-	dh_strip -plibsqlite3-mod-ceph --dbg-package=libsqlite3-mod-ceph-dbg
+-	dh_strip -plibradosstriper1 --dbg-package=libradosstriper1-dbg
+-	dh_strip -plibrbd1 --dbg-package=librbd1-dbg
+-	dh_strip -plibcephfs2 --dbg-package=libcephfs2-dbg
+-	dh_strip -plibrgw2 --dbg-package=librgw2-dbg
+-	dh_strip -pradosgw --dbg-package=radosgw-dbg
+-	dh_strip -pceph-test --dbg-package=ceph-test-dbg
+-	dh_strip -ppython3-rados --dbg-package=python3-rados-dbg
+-	dh_strip -ppython3-rbd --dbg-package=python3-rbd-dbg
+-	dh_strip -ppython3-rgw --dbg-package=python3-rgw-dbg
+-	dh_strip -ppython3-cephfs --dbg-package=python3-cephfs-dbg
++	dh_strip --no-automatic-dbgsym
+ 
+ override_dh_shlibdeps:
+ 	dh_shlibdeps -a --exclude=erasure-code --exclude=rados-classes --exclude=compressor --exclude=ceph_crypto
