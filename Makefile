@@ -2,6 +2,7 @@ PACKAGE=ceph
 
 VER != dpkg-parsechangelog -l changelog.Debian -Sversion | cut -d- -f1
 PKGVER != dpkg-parsechangelog -l changelog.Debian -Sversion
+DIST != dpkg-parsechangelog -l changelog.Debian -Sdistribution
 
 DEBREL=pve1
 
@@ -115,8 +116,14 @@ download:
 	mv $(SRCDIR).tmp $(SRCDIR)
 
 .PHONY: upload
+upload: UPLOAD_DIST ?= $(DIST)
 upload: $(DEBS)
-	tar cf - $(DEBS) | ssh repoman@repo.proxmox.com upload --product ceph-pacific --dist bullseye --arch $(ARCH)
+	tar cf - $(DEBS) | ssh repoman@repo.proxmox.com -- upload --product ceph-squid --dist $(UPLOAD_DIST) --arch $(ARCH)
+
+.PHONY: upload-dsc
+upload-dsc: UPLOAD_DIST ?= $(DIST)
+upload-dsc: $(DSC)
+	dcmd tar cf - $(DSC) | ssh repoman@repo.proxmox.com -- upload --type dsc --product ceph-squid --dist $(UPLOAD_DIST)
 
 distclean: clean
 
