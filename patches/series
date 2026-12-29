@@ -62,3 +62,4 @@
 0062-debian-ship-the-Apache-Arrow-license-and-NOTICE-file.patch
 0063-java-do-not-link-the-JNI-library-against-the-JVM.patch
 0064-debian-replace-the-stale-lintian-override-and-overri.patch
+0065-cephadm-bundle-dependencies-from-Debian-packages.patch
