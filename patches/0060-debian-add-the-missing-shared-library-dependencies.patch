@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:03:32 +0100
+Subject: [PATCH] debian: add the missing shared library dependencies
+
+ceph-exporter does not use the shared library dependencies that
+dh_shlibdeps generates for it, so it does not even depend on libc and
+relies on other packages to pull in its libraries.
+
+The exclusion of the erasure code plugins also matches
+ceph-erasure-code-tool in ceph-osd. Restrict it to the /erasure-code/
+directory so ceph-erasure-code-tool's shared library dependencies are
+tracked as well.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/control | 2 ++
+ debian/rules   | 2 +-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/debian/control b/debian/control
+index c942551..3962281 100644
+--- a/debian/control
++++ b/debian/control
+@@ -362,6 +362,8 @@ Description: debugging symbols for ceph-mgr
+ Package: ceph-exporter
+ Architecture: linux-any
+ Depends: ceph-base (= ${binary:Version}),
++         ${misc:Depends},
++         ${shlibs:Depends},
+ Description: metrics exporter for the ceph distributed storage system
+  Ceph is a massively scalable, open-source, distributed
+  storage system that runs on commodity hardware and delivers object,
+diff --git a/debian/rules b/debian/rules
+index 6bcbeab..835eee1 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -111,7 +111,7 @@ override_dh_strip:
+ 	dh_strip --no-automatic-dbgsym
+ 
+ override_dh_shlibdeps:
+-	dh_shlibdeps -a --exclude=erasure-code --exclude=rados-classes --exclude=compressor --exclude=ceph_crypto
++	dh_shlibdeps -a --exclude=/erasure-code/ --exclude=rados-classes --exclude=compressor --exclude=ceph_crypto
+ 
+ override_dh_python3:
+ 	@for binding in $(py3_bindings); do \

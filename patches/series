@@ -57,3 +57,4 @@
 0057-mon-AuthMonitor-link-the-PVE-cephx-migration-docs-in.patch
 0058-d-rules-do-not-build-debug-packages.patch
 0059-debian-install-the-mount-helpers-and-the-rbd-udev-ru.patch
+0060-debian-add-the-missing-shared-library-dependencies.patch
