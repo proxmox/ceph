@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:03:46 +0100
+Subject: [PATCH] d/control: fix the descriptions of cephadm and the CephFS
+ Java packages
+
+The cephadm summary repeats the package name, and the CephFS Java
+packages lack a long description.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/control | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/debian/control b/debian/control
+index 3962281..b38a2f8 100644
+--- a/debian/control
++++ b/debian/control
+@@ -194,7 +194,7 @@ Depends: adduser (>= 3.11),
+ 	 lvm2,
+ 	 python3,
+ 	 ${python3:Depends},
+-Description: cephadm utility to bootstrap ceph daemons with systemd and containers
++Description: utility to bootstrap ceph daemons with systemd and containers
+  Ceph is a massively scalable, open-source, distributed
+  storage system that runs on commodity hardware and delivers object,
+  block and file system storage.
+@@ -1228,6 +1228,12 @@ Depends: libcephfs-jni (= ${binary:Version}),
+          ${java:Depends},
+          ${misc:Depends},
+ Description: Java libraries for the Ceph File System
++ Ceph is a massively scalable, open-source, distributed
++ storage system that runs on commodity hardware and delivers object,
++ block and file system storage.
++ .
++ This package contains Java libraries for interacting with Ceph's
++ CephFS file system client library.
+ 
+ Package: libcephfs-jni
+ Architecture: linux-any
+@@ -1237,6 +1243,12 @@ Depends: libcephfs2 (= ${binary:Version}),
+          ${misc:Depends},
+          ${shlibs:Depends},
+ Description: Java Native Interface library for CephFS Java bindings
++ Ceph is a massively scalable, open-source, distributed
++ storage system that runs on commodity hardware and delivers object,
++ block and file system storage.
++ .
++ This package contains the native library that the CephFS Java bindings
++ use to call the CephFS file system client library.
+ 
+ Package: rados-objclass-dev
+ Architecture: linux-any
