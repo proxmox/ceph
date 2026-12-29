@@ -59,3 +59,4 @@
 0059-debian-install-the-mount-helpers-and-the-rbd-udev-ru.patch
 0060-debian-add-the-missing-shared-library-dependencies.patch
 0061-d-control-fix-the-descriptions-of-cephadm-and-the-Ce.patch
+0062-debian-ship-the-Apache-Arrow-license-and-NOTICE-file.patch

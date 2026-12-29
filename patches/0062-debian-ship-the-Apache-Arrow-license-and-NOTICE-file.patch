@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:04:00 +0100
+Subject: [PATCH] debian: ship the Apache Arrow license and NOTICE files with
+ RGW
+
+The RGW code links the bundled Apache Arrow statically. Its Apache 2.0
+license requires including the attribution notices of its NOTICE file,
+and Arrow bundles third-party code such as double-conversion under
+licenses which require including their copyright notices. Arrow's
+LICENSE file collects these.
+
+So ship both files with all packages with RGW code: ceph-common with
+radosgw-admin and other RGW tools, ceph-test, librgw2 and radosgw.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/ceph-common.install | 2 ++
+ debian/ceph-test.install   | 2 ++
+ debian/librgw2.install     | 2 ++
+ debian/radosgw.install     | 2 ++
+ 4 files changed, 8 insertions(+)
+
+diff --git a/debian/ceph-common.install b/debian/ceph-common.install
+index 7dc5281..ae2a57e 100755
+--- a/debian/ceph-common.install
++++ b/debian/ceph-common.install
+@@ -50,3 +50,5 @@ usr/share/ceph/id_rsa_drop.ceph.com
+ usr/share/ceph/id_rsa_drop.ceph.com.pub
+ etc/ceph/rbdmap
+ usr/lib/udev/rules.d/50-rbd.rules
++src/arrow/LICENSE.txt usr/share/doc/ceph-common/arrow
++src/arrow/NOTICE.txt usr/share/doc/ceph-common/arrow
+diff --git a/debian/ceph-test.install b/debian/ceph-test.install
+index aeab6fa..854438c 100644
+--- a/debian/ceph-test.install
++++ b/debian/ceph-test.install
+@@ -18,3 +18,5 @@ usr/bin/ceph_test_*
+ usr/bin/ceph-dedup-tool
+ usr/lib/ceph/ceph-monstore-update-crush.sh
+ usr/share/java/libcephfs-test.jar
++src/arrow/LICENSE.txt usr/share/doc/ceph-test/arrow
++src/arrow/NOTICE.txt usr/share/doc/ceph-test/arrow
+diff --git a/debian/librgw2.install b/debian/librgw2.install
+index b86fb89..4f34d2e 100644
+--- a/debian/librgw2.install
++++ b/debian/librgw2.install
+@@ -1 +1,3 @@
+ usr/lib/librgw.so.*
++src/arrow/LICENSE.txt usr/share/doc/librgw2/arrow
++src/arrow/NOTICE.txt usr/share/doc/librgw2/arrow
+diff --git a/debian/radosgw.install b/debian/radosgw.install
+index 074f769..01daea2 100644
+--- a/debian/radosgw.install
++++ b/debian/radosgw.install
+@@ -8,3 +8,5 @@ usr/share/man/man8/ceph-diff-sorted.8
+ usr/share/man/man8/radosgw.8
+ usr/share/man/man8/rgw-orphan-list.8
+ usr/share/man/man8/rgw-restore-bucket-index.8
++src/arrow/LICENSE.txt usr/share/doc/radosgw/arrow
++src/arrow/NOTICE.txt usr/share/doc/radosgw/arrow
