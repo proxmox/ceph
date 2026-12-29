@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:05:37 +0100
+Subject: [PATCH] debian: replace the stale lintian override and override other
+ errors
+
+The ceph-base override uses the wrong package name and is for RADOS
+classes that get stripped anyway.
+
+Override the errors that do not apply to these packages: the native
+version with a revision, strict dependencies that only break on a
+binNMU, and bundled third-party test files that the Debian archive
+would not accept. Also override the radosgw init script that existing
+setups may rely on, and the symbols that dpkg-gensymbols adds for
+libsqlite3-mod-ceph.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/ceph-base.lintian-overrides           |  6 ------
+ debian/libsqlite3-mod-ceph.lintian-overrides |  3 +++
+ debian/radosgw.lintian-overrides             |  3 +++
+ debian/source/lintian-overrides              | 12 ++++++++++++
+ 4 files changed, 18 insertions(+), 6 deletions(-)
+ delete mode 100644 debian/ceph-base.lintian-overrides
+ create mode 100644 debian/libsqlite3-mod-ceph.lintian-overrides
+ create mode 100644 debian/radosgw.lintian-overrides
+ create mode 100644 debian/source/lintian-overrides
+
+diff --git a/debian/ceph-base.lintian-overrides b/debian/ceph-base.lintian-overrides
+deleted file mode 100644
+index e436e49..0000000
+--- a/debian/ceph-base.lintian-overrides
++++ /dev/null
+@@ -1,6 +0,0 @@
+-#
+-# the rados classes should NOT be stripped.
+-#
+-ceph: unstripped-binary-or-object ./usr/lib/rados-classes/libcls_rbd.so.1.0.0
+-ceph: unstripped-binary-or-object ./usr/lib/rados-classes/libcls_rgw.so.1.0.0
+-
+diff --git a/debian/libsqlite3-mod-ceph.lintian-overrides b/debian/libsqlite3-mod-ceph.lintian-overrides
+new file mode 100644
+index 0000000..c2f63dd
+--- /dev/null
++++ b/debian/libsqlite3-mod-ceph.lintian-overrides
+@@ -0,0 +1,3 @@
++# dpkg-gensymbols adds exported symbols missing from the symbols file, such as instantiations of
++# standard library templates, with the full package version.
++symbols-file-contains-current-version-with-debian-revision
+diff --git a/debian/radosgw.lintian-overrides b/debian/radosgw.lintian-overrides
+new file mode 100644
+index 0000000..95bbf1f
+--- /dev/null
++++ b/debian/radosgw.lintian-overrides
+@@ -0,0 +1,3 @@
++# The init script starts the gateways that ceph.conf configures for this host on boot, which
++# existing setups may rely on. The systemd units are instantiated per gateway instead.
++omitted-systemd-service-for-init.d-script radosgw [etc/init.d/radosgw]
+diff --git a/debian/source/lintian-overrides b/debian/source/lintian-overrides
+new file mode 100644
+index 0000000..54099a4
+--- /dev/null
++++ b/debian/source/lintian-overrides
+@@ -0,0 +1,12 @@
++# The package is built as native source with a Proxmox revision.
++malformed-debian-changelog-version * (for native) [debian/changelog:1]
++
++# The package is never binNMUed, so exact dependencies between architecture-dependent and
++# -independent packages always hold.
++not-binnmuable-all-depends-any
++not-binnmuable-any-depends-all
++
++# Bundled third-party test files that the Debian archive would not accept: RapidJSON's JSON
++# checker data under the JSON license, and help files without their sources.
++license-problem-json-evil [src/s3select/rapidjson/license.txt]
++source-contains-prebuilt-ms-help-file [src/boost/*/DotZLib.chm]

@@ -61,3 +61,4 @@
 0061-d-control-fix-the-descriptions-of-cephadm-and-the-Ce.patch
 0062-debian-ship-the-Apache-Arrow-license-and-NOTICE-file.patch
 0063-java-do-not-link-the-JNI-library-against-the-JVM.patch
+0064-debian-replace-the-stale-lintian-override-and-overri.patch
