@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Lamprecht <t.lamprecht@proxmox.com>
+Date: Mon, 28 Dec 2026 21:03:21 +0100
+Subject: [PATCH] debian: install the mount helpers and the rbd udev rule below
+ /usr
+
+With merged /usr, /sbin and /lib are symlinks into /usr, but dpkg does
+not know that paths through them alias those below /usr. Files shipped
+in such aliased locations can get lost when they move between packages,
+so lintian flags them as errors.
+
+When upgrading, dpkg keeps the moved files, as it does not remove an old
+file that is the same as one of the new package. Local diversions and
+stat overrides of the old paths do not carry over though.
+
+Signed-off-by: Thomas Lamprecht <t.lamprecht@proxmox.com>
+---
+ debian/ceph-common.install | 4 ++--
+ debian/ceph-fuse.install   | 2 +-
+ debian/rules               | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/debian/ceph-common.install b/debian/ceph-common.install
+index d6e3db7..7dc5281 100755
+--- a/debian/ceph-common.install
++++ b/debian/ceph-common.install
+@@ -26,7 +26,7 @@ usr/bin/rbd
+ usr/bin/rbdmap
+ usr/bin/rbd-replay*
+ usr/bin/ceph-post-file
+-usr/sbin/mount.ceph sbin
++usr/sbin/mount.ceph
+ usr/lib/ceph/compressor/*
+ usr/lib/ceph/denc/*
+ usr/lib/ceph/crypto/* [amd64]
+@@ -49,4 +49,4 @@ usr/share/ceph/known_hosts_drop.ceph.com
+ usr/share/ceph/id_rsa_drop.ceph.com
+ usr/share/ceph/id_rsa_drop.ceph.com.pub
+ etc/ceph/rbdmap
+-lib/udev/rules.d/50-rbd.rules
++usr/lib/udev/rules.d/50-rbd.rules
+diff --git a/debian/ceph-fuse.install b/debian/ceph-fuse.install
+index 6372957..5aed5dc 100644
+--- a/debian/ceph-fuse.install
++++ b/debian/ceph-fuse.install
+@@ -1,5 +1,5 @@
+ {usr/,}lib/systemd/system/ceph-fuse*
+ usr/bin/ceph-fuse
+-usr/sbin/mount.fuse.ceph sbin
++usr/sbin/mount.fuse.ceph
+ usr/share/man/man8/ceph-fuse.8
+ usr/share/man/man8/mount.fuse.ceph.8
+diff --git a/debian/rules b/debian/rules
+index 066fd5c..6bcbeab 100755
+--- a/debian/rules
++++ b/debian/rules
+@@ -73,7 +73,7 @@ override_dh_auto_clean:
+ 
+ override_dh_auto_install:
+ 	dh_auto_install --buildsystem=cmake --destdir=$(DESTDIR)
+-	install -D -m 644 udev/50-rbd.rules $(DESTDIR)/lib/udev/rules.d/50-rbd.rules
++	install -D -m 644 udev/50-rbd.rules $(DESTDIR)/usr/lib/udev/rules.d/50-rbd.rules
+ 	install -D -m 644 src/etc-rbdmap $(DESTDIR)/etc/ceph/rbdmap
+ 	install -D -m 644 etc/sysctl/90-ceph-osd.conf $(DESTDIR)/etc/sysctl.d/30-ceph-osd.conf
+ 	install -D -m 440 sudoers.d/ceph-smartctl $(DESTDIR)/etc/sudoers.d/ceph-smartctl
